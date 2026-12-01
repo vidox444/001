@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>حاسبة الاستيراد للمغرب</title>
+<style>
+  :root { --main:#0b6e4f; --bg:#f2f5f4; --card:#ffffff; --text:#1d2521; --muted:#67736d; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Tahoma, Arial, sans-serif; background:var(--bg); color:var(--text); font-size:16px; }
+  header { background:var(--main); color:#fff; text-align:center; padding:16px; }
+  header h1 { margin:0; font-size:20px; }
+  main { max-width:560px; margin:0 auto; padding:12px; }
+  .card { background:var(--card); border-radius:12px; padding:14px; margin-bottom:12px; box-shadow:0 1px 3px rgba(0,0,0,.08); }
+  .card h2 { margin:0 0 10px; font-size:16px; color:var(--main); }
+  label { display:block; font-size:14px; color:var(--muted); margin:6px 0 4px; }
+  input, select { width:100%; padding:10px; border:1px solid #c9d4cf; border-radius:8px; font-size:16px; margin-bottom:6px; background:#fff; }
+  .row { display:flex; gap:8px; }
+  .row > div { flex:1; min-width:0; }
+  button { width:100%; padding:12px; border:0; border-radius:8px; background:var(--main); color:#fff; font-size:16px; margin-top:6px; }
+  button.secondary { background:#5d6b65; }
+  .sugg button { background:#e6f0ec; color:var(--text); text-align:right; margin-top:6px; }
+  .note { background:#fff4e0; color:#8a5300; padding:10px; border-radius:8px; font-size:14px; margin:8px 0; line-height:1.6; }
+  .disclaimer { background:#fdecea; color:#8a1f11; }
+  ul { margin:6px 0; padding-right:20px; }
+  li { font-size:14px; line-height:1.7; margin-bottom:4px; }
+  .line { display:flex; justify-content:space-between; gap:10px; padding:8px 0; border-bottom:1px solid #eef1ef; font-size:15px; }
+  .line.total { font-weight:bold; color:var(--main); font-size:17px; }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<header><h1>حاسبة الاستيراد للمغرب</h1></header>
+
+<main>
+  <div class="note disclaimer">
+    ⚠️ هاد الحاسبة تقديرية. النسب والرسوم خاصهم يتأكدو من التعريفة الجمركية الرسمية للديوانة (douane.gov.ma) قبل أي قرار أو أداء.
+  </div>
+
+  <!-- 1. البحث عن السلعة -->
+  <div class="card">
+    <h2>1. اختار السلعة</h2>
+    <input id="search" placeholder="كتب سمية السلعة (مثلا: هاتف، تيشرت، كرسي)" autocomplete="off">
+    <div id="suggestions" class="sugg"></div>
+    <button class="secondary" onclick="manualProduct()">السلعة ماكايناش؟ دخل المعلومات يدويا</button>
+  </div>
+
+  <!-- 2. معلومات السلعة والرسوم -->
+  <div class="card hidden" id="productCard">
+    <h2>2. معلومات السلعة والرسوم</h2>
+    <div id="productInfo"></div>
+    <label>رمز النظام المنسق (HS / SH)</label>
+    <input id="hs" placeholder="مثلا 8517.13">
+    <div class="row">
+      <div>
+        <label>رسوم الاستيراد DDI (%)</label>
+        <input id="ddi" type="number" step="0.01" min="0" placeholder="من التعريفة">
+      </div>
+      <div>
+        <label>TVA (%)</label>
+        <input id="tva" type="number" step="0.01" value="20">
+      </div>
+    </div>
+    <label>رسوم أخرى (%) إن وجدت، مثلا TIC</label>
+    <input id="other" type="number" step="0.01" value="0">
+  </div>
+
+  <!-- 3. الوثائق -->
+  <div class="card hidden" id="docsCard">
+    <h2>3. الوثائق اللي خاصك</h2>
+    <div id="docs"></div>
+  </div>
+
+  <!-- 4. الثمن والمصاريف -->
+  <div class="card hidden" id="priceCard">
+    <h2>4. الثمن والمصاريف</h2>
+    <div class="row">
+      <div>
+        <label>ثمن الشراء FOB</label>
+        <input id="fob" type="number" step="0.01" min="0">
+      </div>
+      <div>
+        <label>العملة</label>
+        <select id="currency">
+          <option>USD</option>
+          <option>EUR</option>
+          <option>MAD</option>
+        </select>
+      </div>
+    </div>
+    <div class="row">
+      <div>
+        <label>الشحن (بنفس عملة الثمن)</label>
+        <input id="fret" type="number" step="0.01" value="0">
+      </div>
+      <div>
+        <label>التأمين (بنفس العملة)</label>
+        <input id="assur" type="number" step="0.01" value="0">
+      </div>
+    </div>
+    <div class="row">
+      <div>
+        <label>سعر الصرف (1 عملة = ? درهم)</label>
+        <input id="rate" type="number" step="0.0001" value="10">
+      </div>
+      <div>
+        <label>عدد القطع</label>
+        <input id="qty" type="number" step="1" min="1" value="1">
+      </div>
+    </div>
+    <label>مصاريف التخليص والنقل بالدرهم</label>
+    <input id="fees" type="number" step="0.01" value="0">
+    <label>هامش الربح (%) باش نحسبو ثمن البيع</label>
+    <input id="margin" type="number" step="0.01" value="0">
+    <button onclick="calc()">حساب</button>
+  </div>
+
+  <!-- 5. النتيجة -->
+  <div class="card hidden" id="resultCard">
+    <h2>5. النتيجة بالدرهم</h2>
+    <div id="result"></div>
+  </div>
+</main>
+
+<script>
+  // الوثائق العامة لكل شحنة
+  const DOCS_COMMON = [
+    "الفاتورة التجارية (Facture commerciale) فيها الثمن والعملة وبلد المنشأ",
+    "وثيقة النقل: Bill of Lading (بحر) أو Airway Bill (جو) أو lettre de voiture CMR (طريق)",
+    "لائحة التعبئة (Packing list) فيها الوزن والعدد والأبعاد",
+    "شهادة المنشأ (Certificate of origin) إلا بغيتي تستافد من تخفيض جمركي بمقتضى اتفاقية",
+    "وثائق المستورد: بطاقة التعريف الوطنية، وإذا كان تجاريا: السجل التجاري وبطاقة التعريف الضريبي (IF) ورقم ICE",
+    "وسيط تخليص جمركي معتمد (Commissionnaire agréé) يقدم التصريح في الديوانة"
+  ];
+
+  // وثائق إضافية حسب نوع السلعة
+  const DOCS_EXTRA = {
+    electronics: "شهادة مطابقة أو تصريح من الوكالة الوطنية لتقنين الاتصالات (ANRT) للأجهزة المرتبطة بالشبكات، وشهادات السلامة الكهربائية حسب المنتج",
+    cosmetics: "تصريح أو شهادة من وزارة الصحة حسب نوع المنتج",
+    toys: "شهادة مطابقة لمعايير سلامة الألعاب",
+    textile: "بيان المكونات والوسم (Étiquetage) حسب قواعد المنتج"
+  };
+
+  // لائحة تجريبية. رموز HS تقريبية للتوجيه، والرمز الكامل خاصو يتأكد من التعريفة.
+  // نسب DDI ما كاينين هنا عمدا: دخلها يدويا من التعريفة الرسمية.
+  const PRODUCTS = [
+    { ar: "هاتف ذكي", keys: "smartphone telephone téléphone phone موبايل تليفون", hs: "8517.13", cat: "electronics",
+      note: "الهواتف الذكية قد تحتاج تصريح مطابقة من ANRT، تحقق قبل الشحن." },
+    { ar: "حاسوب محمول", keys: "laptop portable ordinateur pc", hs: "8471.30", cat: "electronics", note: "" },
+    { ar: "تيشرت وملابس قطنية", keys: "tshirt t-shirt تيشرت قميص ملابس vetement", hs: "6109", cat: "textile", note: "" },
+    { ar: "أحذية", keys: "chaussures shoes حذاء صباط", hs: "6403", cat: "textile", note: "" },
+    { ar: "مستحضرات التجميل", keys: "cosmetique cosmetics مكياج كريم عطر", hs: "3304", cat: "cosmetics", note: "" },
+    { ar: "ألعاب أطفال", keys: "jouets toys لعب دمى", hs: "9503", cat: "toys", note: "" },
+    { ar: "آلة قهوة كهربائية", keys: "cafetiere machine cafe قهوة", hs: "8516.71", cat: "electronics", note: "" },
+    { ar: "دراجة هوائية", keys: "velo bicycle bike دراجة", hs: "8712", cat: "other", note: "" },
+    { ar: "عجلات (إطارات)", keys: "pneu pneus tyre tire عجلات", hs: "4011", cat: "other", note: "" },
+    { ar: "أثاث", keys: "meuble furniture كرسي طاولة", hs: "9403", cat: "other", note: "" }
+  ];
+
+  const $ = id => document.getElementById(id);
+
+  // البحث عن السلعة
+  $('search').addEventListener('input', function () {
+    const q = this.value.trim().toLowerCase();
+    const box = $('suggestions');
+    box.innerHTML = '';
+    if (!q) return;
+    PRODUCTS
+      .filter(p => (p.ar + ' ' + p.keys).toLowerCase().includes(q))
+      .forEach(p => {
+        const b = document.createElement('button');
+        b.textContent = p.ar + '  (HS ' + p.hs + ')';
+        b.onclick = () => selectProduct(p);
+        box.appendChild(b);
+      });
+  });
+
+  function selectProduct(p) {
+    $('search').value = p.ar;
+    $('suggestions').innerHTML = '';
+    $('hs').value = p.hs;
+    $('ddi').value = '';
+    $('tva').value = 20;
+    $('other').value = 0;
+    $('productInfo').innerHTML =
+      '<div class="line"><span>السلعة</span><b>' + p.ar + '</b></div>' +
+      (p.note ? '<div class="note">' + p.note + '</div>' : '') +
+      '<div class="note">⚠️ دخل نسبة DDI من التعريفة الرسمية. إذا ما دخلتيهاش، الحساب غيكون بلا رسوم جمركية.</div>';
+    $('productCard').classList.remove('hidden');
+    renderDocs(p.cat);
+    $('priceCard').classList.remove('hidden');
+    $('resultCard').classList.add('hidden');
+  }
+
+  function manualProduct() {
+    const name = $('search').value.trim() || 'سلعة جديدة';
+    selectProduct({
+      ar: name,
+      hs: '',
+      cat: 'other',
+      note: 'السلعة ماكاينة فاللائحة. دخل رمز HS ونسبة الرسوم يدويا من التعريفة الرسمية.'
+    });
+  }
+
+  function renderDocs(cat) {
+    const list = [];
+    if (DOCS_EXTRA[cat]) list.push(DOCS_EXTRA[cat]);
+    list.push(...DOCS_COMMON);
+    $('docs').innerHTML = '<ul>' + list.map(d => '<li>' + d + '</li>').join('') + '</ul>';
+    $('docsCard').classList.remove('hidden');
+  }
+
+  function fmt(n) {
+    return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' DH';
+  }
+
+  function line(label, value, cls) {
+    return '<div class="line ' + (cls || '') + '"><span>' + label + '</span><span>' + value + '</span></div>';
+  }
+
+  // الحساب
+  function calc() {
+    const num = id => parseFloat($(id).value) || 0;
+    const cur = $('currency').value;
+    const toMAD = cur === 'MAD' ? 1 : num('rate');
+
+    if (toMAD <= 0) {
+      $('result').innerHTML = '<div class="note">دخل سعر الصرف باش نحسبو بالدرهم.</div>';
+      $('resultCard').classList.remove('hidden');
+      return;
+    }
+
+    // قيمة الجمرك CIF = الثمن + الشحن + التأمين، محولة للدرهم
+    const cif = (num('fob') + num('fret') + num('assur')) * toMAD;
+
+    const ddiPct = num('ddi');
+    const otherPct = num('other');
+    const tvaPct = num('tva');
+
+    const ddi = cif * ddiPct / 100;
+    const other = cif * otherPct / 100;
+
+    // TVA عند الاستيراد كتحسب على (CIF + الرسوم الجمركية + الرسوم الأخرى)
+    const tva = (cif + ddi + other) * tvaPct / 100;
+
+    const fees = num('fees');
+    const total = cif + ddi + other + tva + fees;
+
+    const qty = Math.max(1, Math.round(num('qty')));
+    const unit = total / qty;
+
+    const sellHT = unit * (1 + num('margin') / 100);
+    const sellTTC = sellHT * (1 + tvaPct / 100);
+
+    let html = '';
+    if ($('ddi').value === '') {
+      html += '<div class="note">⚠️ ما دخلتيش نسبة DDI، الحساب بلا رسوم جمركية.</div>';
+    }
+    html += line('قيمة الجمرك CIF (الثمن + الشحن + التأمين)', fmt(cif));
+    html += line('الرسوم الجمركية DDI (' + ddiPct + '%)', fmt(ddi));
+    if (otherPct) html += line('رسوم أخرى (' + otherPct + '%)', fmt(other));
+    html += line('TVA (' + tvaPct + '%)', fmt(tva));
+    html += line('مصاريف التخليص والنقل', fmt(fees));
+    html += line('مجموع التكلفة للشحنة', fmt(total), 'total');
+    html += line('التكلفة لكل قطعة', fmt(unit), 'total');
+    html += line('ثمن البيع بدون TVA (مع الهامش)', fmt(sellHT));
+    html += line('ثمن البيع مع TVA', fmt(sellTTC), 'total');
+    html += '<div class="note">ملاحظة: الحساب تقريبي. الديوانة كتحسب الرسوم النهائية حسب التصريح الرسمي والنسب الجاري بها العمل.</div>';
+
+    $('result').innerHTML = html;
+    $('resultCard').classList.remove('hidden');
+    $('resultCard').scrollIntoView({ behavior: 'smooth' });
+  }
+</script>
+</body>
+</html>
